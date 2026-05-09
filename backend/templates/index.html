@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Android Malware Detection</title>
+
+    <style>
+      /* bg */
+      body {
+        margin: 0;
+        font-family: "Poppins", sans-serif;
+        background-image: url("{{ url_for('static', filename='backgrounds/2151841692.jpg') }}");
+        background-size: cover;
+        background-position: center;
+        background-color: #0f0f0f; /* Fallback */
+        color: white;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      /* header */
+      .running-header {
+        width: 100%;
+        background: rgba(0, 0, 0, 0.6);
+        color: #00ffcc;
+        font-size: 1.3rem;
+        font-weight: 600;
+        padding: 10px 0;
+        overflow: hidden;
+        white-space: nowrap;
+        box-shadow: 0 0 10px #00ffcc;
+      }
+
+      /* card */
+      .card {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: rgba(0, 0, 0, 0.7);
+        padding: 2.5rem;
+        border-radius: 20px;
+        width: 450px;
+        text-align: center;
+        box-shadow: 0 0 20px rgba(0, 255, 255, 0.4);
+        border: 1px solid #00ffff44;
+      }
+
+      h1 {
+        color: #00e5ff;
+        margin-top: 0;
+      }
+
+      input[type="file"], input[type="text"] {
+        margin-top: 0.5rem;
+        padding: 0.8rem;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(0, 255, 255, 0.3);
+        border-radius: 10px;
+        width: 100%;
+        color: white;
+        box-sizing: border-box;
+      }
+
+      input[type="text"]::placeholder {
+        color: #aaaaaa;
+      }
+      
+      input[type="file"]::file-selector-button {
+        background: #00e5ff;
+        color: black;
+        border: none;
+        padding: 5px 10px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-weight: bold;
+      }
+
+      .divider {
+        margin: 1rem 0;
+        color: #00ffff;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .divider::before, .divider::after {
+        content: "";
+        flex: 1;
+        border-bottom: 1px solid rgba(0, 255, 255, 0.3);
+        margin: 0 10px;
+      }
+
+      button {
+        margin-top: 1.5rem;
+        padding: 1rem 2rem;
+        background-color: #22c55e;
+        border-radius: 10px;
+        border: none;
+        color: white;
+        font-size: 1.1rem;
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.3s;
+        width: 100%;
+        box-shadow: 0 4px 15px rgba(34, 197, 94, 0.4);
+      }
+      button:hover {
+        background-color: #16a34a;
+        transform: scale(1.02);
+      }
+
+      /* info */
+      .info-box {
+        position: absolute;
+        top: 90px;
+        right: 40px;
+        border: 2px dashed #ff0008;
+        padding: 10px;
+        border-radius: 12px;
+        background: rgba(0, 0, 0, 0.5);
+        cursor: pointer;
+        width: 100px;
+        text-align: center;
+      }
+      .info-popup {
+        position: absolute;
+        top: 260px;
+        right: 40px;
+        background: rgba(0, 0, 0, 0.85);
+        border: 1px solid #00ffff;
+        padding: 15px;
+        width: 300px;
+        display: none;
+        border-radius: 10px;
+      }
+
+      /* Loader Overlay */
+      .loader-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.9);
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000000;
+        gap: 20px;
+      }
+
+      #loaderText {
+        color: #00ffff;
+        margin-top: 18px;
+        font-size: 22px;
+        font-weight: bold;
+      }
+
+      /* modal */
+      .modal {
+        display: none;
+        position: fixed;
+        z-index: 9999;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.8);
+        padding-top: 40px;
+      }
+      .modal-content {
+        background: #0f0f0f;
+        margin: auto;
+        padding: 20px 30px;
+        border: 2px solid #00ffff;
+        width: 60%;
+        max-height: 85vh;
+        color: white;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      .scroll-area {
+        max-height: 70vh;
+        overflow-y: auto;
+        padding-right: 15px;
+      }
+
+      /* gauge */
+      .gauge-container {
+        display: flex;
+        justify-content: center;
+        margin: 15px 0;
+      }
+      .gauge {
+        width: 180px;
+        height: 90px;
+        position: relative;
+      }
+      .gauge .arc {
+        width: 100%;
+        height: 100%;
+        border-radius: 180px 180px 0 0;
+        background: linear-gradient(90deg, #11d34a, #ffd600, #ff3b30);
+        transform-origin: center bottom;
+        transform: rotate(0deg);
+        transition: transform 0.8s ease;
+      }
+      .gauge .cover {
+        position: absolute;
+        bottom: 5px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 140px;
+        height: 70px;
+        background: #0f0f0f;
+        border-radius: 140px 140px 0 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      .gauge .value {
+        font-size: 22px;
+        font-weight: bold;
+        color: #00ffff;
+      }
+
+      /* risky items */
+      .risky-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 8px 0;
+        background: rgba(255, 255, 255, 0.05);
+        padding: 10px 15px;
+        border-radius: 8px;
+        border-left: 4px solid #00ffff;
+      }
+      .badge {
+        padding: 4px 8px;
+        border-radius: 999px;
+        font-weight: bold;
+        color: black;
+        font-size: 0.9rem;
+      }
+      .high { background: #ff4d4f; }
+      .medium { background: #ffb400; }
+      .low { background: #9ae66e; }
+
+      .tenor-gif-embed {
+        margin-bottom: 15px;
+      }
+
+      #aiAnalysis {
+        background: rgba(0,255,255,0.08);
+        padding: 15px;
+        border-radius: 10px;
+        border: 1px solid #00ffff55;
+        font-size: 1.05rem;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="running-header" style="width: 100%; background: #111; padding: 10px 0; overflow: hidden; color: #00eaff; font-weight: 600; font-family: 'Poppins', sans-serif; text-align: center; font-size: 16px; letter-spacing: 0.5px;">
+      <span id="ticker" style="white-space: nowrap">
+        MAJOR PROJECT: IRONSHIELD : ANDROID PACKAGE MANAGER [APK] ANALYZER SYSTEM
+      </span>
+      <script>
+        const facts = [
+          "Android malware often hides inside free or cracked apps.",
+          "Over 90% of mobile malware targets Android devices.",
+          "Malicious APKs can steal passwords, photos, and messages.",
+          "Some malware secretly subscribes users to premium SMS services.",
+          "Fake update apps are a common malware delivery trick."
+        ];
+        let index = 0;
+        const ticker = document.getElementById("ticker");
+        setInterval(() => {
+          ticker.textContent = facts[index];
+          index = (index + 1) % facts.length;
+        }, 5000);
+      </script>
+    </div>
+
+    <div class="info-box" onclick="toggleInfo()">how detection works</div>
+    <div id="infoPopup" class="info-popup">
+      <h3>APK Analysis Process</h3>
+      <p>Permissions + App Behavior + ML Model Fusion = Final Threat Verdict.</p>
+    </div>
+
+    <div class="card">
+      <h1>Threat Analyzer</h1>
+      
+      <div style="text-align: left; font-size: 0.9rem; margin-bottom: 5px; color: #00ffff;">Upload Physical APK:</div>
+      <input type="file" id="apkFile" accept=".apk" />
+      
+      <div class="divider">OR</div>
+      
+      <div style="text-align: left; font-size: 0.9rem; margin-bottom: 5px; color: #00ffff;">Paste Play Store URL:</div>
+      <input type="text" id="playStoreUrl" placeholder="https://play.google.com/store/apps/details?id=com.whatsapp" />
+      
+      <button onclick="analyzeApk()">Initiate Scan</button>
+    </div>
+
+    <footer style="position: absolute; bottom: 0; width: 100%; text-align: center; padding: 12px 0; background: rgba(13, 13, 13, 0.9); color: #b3b3cc; font-family: 'Poppins', sans-serif; font-size: 14px; letter-spacing: 0.4px;">
+      Supervisor: <b style="color: #d1d1ff">Dr. ARPITA JADHAV BHATT</b> |
+      Contributors: <b style="color: #d1d1ff">RAM PRATAP SINGH</b> |
+      <b style="color: #d1d1ff">LAKSHAY JOSHI</b> |
+      <b style="color: #d1d1ff">AANCHAL VERMA</b>
+    </footer>
+
+    <div id="loaderOverlay" class="loader-overlay">
+      <div class="tenor-gif-embed" data-postid="22604801" data-share-method="host" data-aspect-ratio="1.5534" data-width="200px"></div>
+      <script type="text/javascript" async src="https://tenor.com/embed.js"></script>
+      <div id="loaderText">Compiling Intelligence 0%</div>
+    </div>
+
+    <div id="resultModal" class="modal">
+      <div class="modal-content">
+        <span class="close-btn" onclick="closeModal()" style="float: right; cursor: pointer; font-size: 32px; color: #00ffff; line-height: 1;">&times;</span>
+
+        <h2 id="modalVerdict" style="color: #00e5ff; border-bottom: 1px solid #333; padding-bottom: 10px; margin-top: 0;"></h2>
+
+        <div class="scroll-area">
+          <h3>Risk Label</h3>
+          <p id="modalLabel"></p>
+
+          <h3>App Type / Category</h3>
+          <p id="modalAppType"></p>
+
+          <h3>Explicit Permissions (<span id="expCount"></span>)</h3>
+          <ul id="explicitList" style="color: #ccc; font-family: monospace; font-size: 0.9rem;"></ul>
+
+          <h3>Implicit Permissions (<span id="impCount"></span>)</h3>
+          <ul id="implicitList" style="color: #ccc; font-family: monospace; font-size: 0.9rem;"></ul>
+
+          <h3>Excessive Permissions (<span id="excessCount"></span>)</h3>
+          <ul id="excessList" style="color: #ff4d4f; font-family: monospace; font-size: 0.9rem;"></ul>
+
+          <h3>Model Confidence Scores</h3>
+          <ul id="modelScoreList"></ul>
+
+          <h3>Average Malware Score</h3>
+          <p id="avgScore"></p>
+          
+          <h3>AI Security Analysis</h3>
+          <p id="aiAnalysis" style="line-height:1.6; color:#00ffff; white-space: pre-wrap;"></p> 
+
+          <h3>Threat Score Gauge</h3>
+          <div class="gauge-container">
+            <div class="gauge">
+              <div id="gaugeArc" class="arc"></div>
+              <div class="cover">
+                <div id="gaugeValue" class="value">0%</div>
+              </div>
+            </div>
+          </div>
+
+          <h3>Top Risky Indicators</h3>
+          <div id="riskyList"></div>
+
+          <h3>Visual Analysis</h3>
+          <img id="chartModelScore" style="width: 100%; border-radius: 8px; margin: 8px 0" />
+          <img id="chartPermissions" style="width: 100%; border-radius: 8px; margin: 8px 0" />
+          <img id="chartRisk" style="width: 100%; border-radius: 8px; margin: 8px 0" />
+
+          <h3>Feature Selection Metrics</h3>
+          <img id="chartInfoGain" style="width: 100%; margin-top: 10px; border-radius: 8px;" />
+          <img id="chartReliefF" style="width: 100%; margin-top: 10px; border-radius: 8px;" />
+          <img id="chartBorda" style="width: 100%; margin-top: 10px; border-radius: 8px;" />
+
+          <button id="downloadBtn" style="margin-top: 30px; padding: 12px 20px; background: #00e5ff; color: black; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; font-size: 1.1rem; box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);">
+            Download Comprehensive PDF Report
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Store the global analysis payload for the PDF downloader
+      let globalAnalysisData = {};
+
+      function toggleInfo() {
+        const box = document.getElementById("infoPopup");
+        box.style.display = box.style.display === "block" ? "none" : "block";
+      }
+
+      /* LOADING % ANIMATION */
+      let loadPercent = 0;
+      let loadInterval;
+
+      function showLoader() {
+        loadPercent = 0;
+        const overlay = document.getElementById("loaderOverlay");
+        overlay.style.display = "flex";
+
+        loadInterval = setInterval(() => {
+          if (loadPercent < 95) {
+            loadPercent += Math.floor(Math.random() * 5) + 1;
+            document.getElementById("loaderText").innerText = `Analyzing Intelligence ${loadPercent}%`;
+          }
+        }, 130);
+      }
+
+      function hideLoader() {
+        clearInterval(loadInterval);
+        document.getElementById("loaderText").innerText = "Analysis Complete 100%";
+        setTimeout(() => {
+          document.getElementById("loaderOverlay").style.display = "none";
+        }, 400);
+      }
+
+      /* Gauge animation */
+      function animateGauge(p) {
+        // Transform percentage to degrees (0 to 180)
+        let deg = p * 1.8;
+        if(deg > 180) deg = 180;
+        if(deg < 0) deg = 0;
+        
+        document.getElementById("gaugeArc").style.transform = `rotate(${deg}deg)`;
+        document.getElementById("gaugeValue").innerText = p + "%";
+      }
+
+      function severityClass(score) {
+        if (score >= 0.7) return "high";
+        if (score >= 0.4) return "medium";
+        return "low";
+      }
+
+      async function analyzeApk() {
+        const fileInput = document.getElementById("apkFile");
+        const urlInput = document.getElementById("playStoreUrl");
+        
+        const file = fileInput.files[0];
+        const url = urlInput.value.trim();
+
+        if (!file && !url) {
+          return alert("Please select an APK file OR paste a Play Store URL to begin.");
+        }
+
+        showLoader();
+
+        const form = new FormData();
+        if (file) form.append("apkFile", file);
+        if (url) form.append("playStoreUrl", url);
+
+        try {
+          const res = await fetch("/analyze", { method: "POST", body: form });
+          const data = await res.json();
+
+          hideLoader();
+
+          if (data.error) {
+            alert("Error: " + data.error);
+            return;
+          }
+
+          // Save globally for PDF generator
+          globalAnalysisData = data;
+
+          modalVerdict.innerText = "Verdict: " + data.verdict;
+          modalLabel.innerText = data.label.toUpperCase();
+          modalAppType.innerText = data.app_type || "Unknown";
+
+          expCount.innerText = data.explicit_permissions.length;
+          explicitList.innerHTML = data.explicit_permissions
+            .map((p) => `<li>${p}</li>`).join("") || "<li>None Found</li>";
+
+          impCount.innerText = data.implicit_permissions.length;
+          implicitList.innerHTML = data.implicit_permissions.length
+            ? data.implicit_permissions.map((p) => `<li>${p}</li>`).join("")
+            : "<li>No implicit permissions detected.</li>";
+
+          excessCount.innerText = data.excessive_permissions.length;
+          excessList.innerHTML = data.excessive_permissions.length 
+            ? data.excessive_permissions.map((p) => `<li>${p}</li>`).join("")
+            : "<li style='color: #22c55e'>No excessive permissions detected.</li>";
+
+          let scoresHTML = "";
+          for (const [m, v] of Object.entries(data.model_scores)) {
+             scoresHTML += `<li><b>${m}</b>: ${(v * 100).toFixed(1)}% Threat Probability</li>`;
+          }
+          modelScoreList.innerHTML = scoresHTML;
+
+          avgScore.innerText = data.average_score.toFixed(3);
+          aiAnalysis.innerText = data.ai_analysis || "No AI analysis available.";
+
+          const threat = Math.round((data.threat_score ?? data.average_score) * 100);
+          animateGauge(threat);
+
+          // Populate charts
+          chartModelScore.src = "data:image/png;base64," + data.charts.model_scores;
+          chartPermissions.src = "data:image/png;base64," + data.charts.permission_pie;
+          chartRisk.src = "data:image/png;base64," + data.charts.risk_meter;
+          
+          chartInfoGain.src = "data:image/png;base64," + data.feature_selection.info_gain;
+          chartReliefF.src = "data:image/png;base64," + data.feature_selection.relief_f;
+          chartBorda.src = "data:image/png;base64," + data.feature_selection.borda_count;
+
+          // Risky Lists
+          riskyList.innerHTML = "";
+          data.top_risky_permissions.forEach(([p, s]) => {
+            riskyList.innerHTML += `
+            <div class="risky-item">
+              <span class="badge ${severityClass(s)}">${p}</span>
+              <span>${(s * 100).toFixed(1)}% Risk</span>
+            </div>`;
+          });
+
+          // Show modal
+          resultModal.style.display = "block";
+          
+        } catch (err) {
+          hideLoader();
+          alert("A network or server error occurred: " + err);
+        }
+      }
+
+      function closeModal() {
+        resultModal.style.display = "none";
+      }
+
+      /* PDF DOWNLOAD BUTTON */
+      downloadBtn.onclick = async () => {
+        // Show button loading state
+        const originalText = downloadBtn.innerText;
+        downloadBtn.innerText = "Generating PDF...";
+        downloadBtn.disabled = true;
+
+        try {
+          const res = await fetch("/download_report", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            // Pass the entire data payload so charts & AI analysis render in PDF
+            body: JSON.stringify(globalAnalysisData),
+          });
+
+          if (!res.ok) {
+            throw new Error(await res.text());
+          }
+
+          const blob = await res.blob();
+          const url = window.URL.createObjectURL(blob);
+
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "IRONSHIELD_Analysis_Report.pdf";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          
+        } catch (err) {
+          alert("Failed to generate PDF: " + err);
+        } finally {
+          downloadBtn.innerText = originalText;
+          downloadBtn.disabled = false;
+        }
+      };
+    </script>
+  </body>
+</html>
